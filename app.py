@@ -11,7 +11,7 @@ warnings.filterwarnings("ignore", message=r".*Accessing `__path__`.*")
 import streamlit as st
 from dotenv import load_dotenv
 
-from ingestion.loader import load_pdf, load_multiple_pdfs
+from ingestion.loader import load_multiple_pdfs
 from ingestion.splitter import split_documents
 from ingestion.embeddings import load_embedding_model
 from ingestion.vectordb import create_vectorstore
@@ -28,11 +28,7 @@ from generation.flashcards_gen import generate_flashcards_content, build_flashca
 
 load_dotenv()
 
-import json
-import streamlit.components.v1 as components
-
 import base64
-import uuid
 
 def inject_custom_js():
     js = """
@@ -87,161 +83,79 @@ def get_copy_btn_html(text_to_copy: str) -> str:
 # ── Page Config ──────────────────────────────────────────────────────────────
 st.set_page_config(
  page_title="MindFolio",
- page_icon="",
+ page_icon="📖",
  layout="wide",
- initial_sidebar_state="expanded",
+ initial_sidebar_state="auto",
 )
 
 # ── Custom CSS ───────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
- @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
- /* Global */
- .stApp {
-  font-family: 'Inter', sans-serif;
+ :root {
+  --mf-ink: #f6f1e8;
+  --mf-muted: #c2bcb1;
+  --mf-line: #47433e;
+  --mf-panel: #282623;
+  --mf-orange: #ffb780;
  }
-
- /* Hero Header */
+ .stApp { font-family: "Segoe UI", system-ui, sans-serif; }
+ .block-container { max-width: 62rem; padding-inline: clamp(1rem, 4vw, 3rem); }
  .hero-header {
-  background: transparent;
-  padding: 2rem 2rem 1rem 2rem;
-  margin-bottom: 1rem;
-  text-align: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: clamp(1.2rem, 4vw, 3rem) 0; margin-bottom: .8rem;
+  border-bottom: 1px solid var(--mf-line);
  }
  .hero-header h1 {
-  color: #ECECEC;
-  font-size: 2.2rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem 0;
-  letter-spacing: -0.5px;
+  margin: 0; padding: 0; color: var(--mf-ink);
+  font: 650 clamp(3.4rem, 8vw, 6rem)/1.02 "Segoe UI", sans-serif;
+  letter-spacing: -.075em;
  }
- .hero-header p {
-  color: #9b9b9b;
-  font-size: 1rem;
-  margin: 0;
-  font-weight: 400;
+ .hero-header p { max-width: 37ch; margin: .75rem 0 0; color: var(--mf-muted); line-height: 1.55; }
+ .folio-art { width: 13rem; height: 8rem; position: relative; flex: none; }
+ .folio-art i {
+  position: absolute; width: 5.2rem; height: 6.8rem; top: .5rem;
+  border-radius: .42rem; border: 2px solid #1b1917; box-shadow: .22rem .25rem 0 #10100f;
  }
-
- /* Stat Cards */
- .stat-card {
-  background: #2F2F2F;
-  border-radius: 12px;
-  padding: 1.25rem;
-  text-align: center;
-  transition: opacity 0.2s ease;
+ .folio-art i:nth-child(1) {
+  background: repeating-linear-gradient(45deg,#cba9eb 0 6px,#a885cb 6px 8px);
+  left: 1.3rem; transform: rotate(-23deg);
  }
- .stat-card:hover {
-  opacity: 0.9;
+ .folio-art i:nth-child(2) {
+  background: radial-gradient(circle at 50% 45%,#e9f4bc 0 24%,transparent 25%),#a7bf99;
+  left: 4rem; transform: rotate(-4deg);
  }
- .stat-number {
-  font-size: 1.8rem;
-  font-weight: 600;
-  color: #ECECEC;
-  margin: 0;
+ .folio-art i:nth-child(3) {
+  background: #ffb780; left: 6.8rem; transform: rotate(13deg);
  }
- .stat-label {
-  color: #9b9b9b;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-top: 0.3rem;
+ .folio-art i:nth-child(3)::after {
+  content: ""; position: absolute; inset: 29% 20%;
+  background: repeating-linear-gradient(to bottom,#6b3925 0 3px,transparent 3px 10px);
  }
-
- /* File Chips */
- .file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #2F2F2F;
-  border-radius: 8px;
-  padding: 6px 14px;
-  margin: 4px;
-  font-size: 0.82rem;
-  color: #ECECEC;
+ .st-key-upload_card { background: var(--mf-panel); border-color: var(--mf-line); padding: clamp(1rem,3vw,1.8rem); }
+ [data-testid="stFileUploaderDropzone"] { border: 1px dashed #81796c; border-radius: .8rem; background: #201f1c; }
+ [data-testid="stFileUploaderDropzone"]:focus-within { outline: 2px solid var(--mf-orange); outline-offset: 2px; }
+ [data-testid="stBaseButton-primary"]:not(:disabled) { background: var(--mf-orange); color: #281b13; border-color: var(--mf-orange); font-weight: 650; }
+ [data-testid="stRadio"] [role="radiogroup"] { gap: .5rem; flex-wrap: wrap; }
+ [data-testid="stRadio"] label:has(input) { padding: .3rem .75rem; border: 1px solid var(--mf-line); border-radius: 2rem; }
+ [data-testid="stRadio"] label:has(input:checked) { border-color: var(--mf-orange); background: #382b22; }
+ .stat-card, .gen-success, .gen-tab-header { padding: 1.2rem; background: var(--mf-panel); border: 1px solid var(--mf-line); border-radius: .8rem; }
+ .stat-number { color: var(--mf-orange); font-size: 1.65rem; font-weight: 650; }
+ .stat-label, .gen-tab-header p { color: var(--mf-muted); }
+ .gen-tab-header, .gen-success { margin-block: .5rem 1rem; }
+ .gen-tab-header h2, .gen-success h3 { margin: 0; padding: 0; }
+ .gen-tab-header p, .gen-success p { margin: .45rem 0 0; }
+ .file-chip, .source-badge { display: inline-block; background: #39352f; color: #e2dacc; border-radius: .4rem; padding: .22rem .55rem; margin: .15rem; overflow-wrap: anywhere; }
+ .user-bubble, .assistant-bubble { padding: 1rem 3rem 1rem 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+ .user-bubble { background: #39312c; border-radius: .9rem; max-width: 84%; margin-left: auto; }
+ .processing-box { color: var(--mf-orange); padding: .8rem; }
+ @media (max-width: 42rem) {
+  .hero-header { align-items: flex-start; }
+  .folio-art { transform: scale(.56); transform-origin: top right; width: 7.7rem; margin-left: -2rem; }
+  .folio-art i:nth-child(1) { left: -4rem; }
+  .folio-art i:nth-child(2) { left: -1.3rem; }
+  .folio-art i:nth-child(3) { left: 1.5rem; }
  }
-
- /* Chat Bubbles */
- .user-bubble {
-  background: #2F2F2F;
-  color: #ECECEC;
-  padding: 0.75rem 1.25rem;
-  border-radius: 1.5rem;
-  margin: 0.5rem 0;
-  max-width: 80%;
-  margin-left: auto;
-  font-size: 0.95rem;
-  line-height: 1.6;
- }
- .assistant-bubble {
-  background: transparent;
-  color: #ECECEC;
-  padding: 0.75rem 0;
-  margin: 0.5rem 0;
-  max-width: 100%;
-  font-size: 0.95rem;
-  line-height: 1.6;
- }
-
- /* Source Badge */
- .source-badge {
-  display: inline-block;
-  background: #2F2F2F;
-  color: #9b9b9b;
-  font-size: 0.72rem;
-  padding: 3px 10px;
-  border-radius: 6px;
-  margin: 2px;
- }
-
- /* Processing indicator */
- .processing-box {
-  background: transparent;
-  border: 1px solid #383838;
-  border-radius: 8px;
-  padding: 1rem;
-  text-align: center;
-  color: #9b9b9b;
-  animation: pulse 2s infinite;
- }
- @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
- }
-
- /* Generation success card */
- .gen-success {
-  background: #2F2F2F;
-  border-radius: 12px;
-  padding: 1.25rem;
-  text-align: center;
-  color: #ECECEC;
-  margin: 1rem 0;
- }
- .gen-success h3 {
-  color: #ECECEC;
-  font-weight: 500;
-  margin: 0 0 0.5rem 0;
- }
-
- /* Tab styling */
- .gen-tab-header {
-  background: transparent;
-  padding: 1rem 1.25rem;
-  margin-bottom: 1rem;
-  text-align: center;
- }
- .gen-tab-header h2 {
-  color: #ECECEC;
-  font-size: 1.3rem;
-  font-weight: 500;
-  margin: 0 0 0.3rem 0;
- }
- .gen-tab-header p {
-  color: #9b9b9b;
-  font-size: 0.85rem;
-  margin: 0;
- }
+ @media (max-width: 30rem) { .folio-art { display: none; } }
 
  /* Hide Streamlit Cloud badges and Deploy/Fork buttons safely */
  [data-testid="stDeployButton"] {display: none !important;}
@@ -280,159 +194,128 @@ for key, val in defaults.items():
 # ── Hero Header ──────────────────────────────────────────────────────────────
 st.markdown("""
 <div class="hero-header">
+ <div>
  <h1>MindFolio</h1>
- <p>Upload multiple PDFs — Chat, generate Notes, Quizzes & Flashcards with AI</p>
+ <p>Bring your PDFs. Ask questions, make notes, and practice what you’ve learned.</p>
+ </div>
+ <div class="folio-art" aria-hidden="true"><i></i><i></i><i></i></div>
 </div>
 """, unsafe_allow_html=True)
 inject_custom_js()
 
-# ── Sidebar ──────────────────────────────────────────────────────────────────
-with st.sidebar:
- if st.session_state.processed_files:
-  st.markdown("## Navigation")
-  view_options = {
-   "chat": " Chat",
-   "notes": " Study Notes",
-   "quiz": " MCQ Quiz",
-   "flashcards": " Flashcards"
-  }
-  
-  if st.session_state.active_tab not in view_options:
-   st.session_state.active_tab = "chat"
-   
-  current_idx = list(view_options.keys()).index(st.session_state.active_tab)
-  
-  selected_view = st.radio(
-   "Navigation",
-   options=list(view_options.values()),
-   index=current_idx,
-   label_visibility="collapsed"
-  )
-  st.markdown("---")
-  
-  for key, val in view_options.items():
-   if val == selected_view:
-    if st.session_state.active_tab != key:
-     st.session_state.active_tab = key
-     st.rerun()
-    break
+# Keep the study workflow in the main column on both desktop and mobile.
+has_documents = bool(st.session_state.processed_files)
+if has_documents:
+ views = {"chat": "Chat", "notes": "Study notes", "quiz": "Quiz", "flashcards": "Flashcards"}
+ if st.session_state.pop("return_to_chat", False):
+  st.session_state.study_view = "chat"
+ st.session_state.active_tab = st.radio(
+  "Study tools", list(views), format_func=views.get, horizontal=True,
+  key="study_view",
+ )
 
- st.markdown("## Document Upload")
- st.markdown("---")
-
+upload_panel = st.expander("Replace documents", expanded=False) if has_documents else st.container(border=True, key="upload_card")
+with upload_panel:
+ if not has_documents:
+  st.subheader("What are you studying?")
  uploaded_files = st.file_uploader(
-  "Drop your PDFs here",
-  type=["pdf"],
-  accept_multiple_files=True,
-  help="Upload one or more PDF files to analyze",
+  "PDF documents", type=["pdf"], accept_multiple_files=True,
   key=f"pdf_uploader_{st.session_state.uploader_key}",
  )
-
- if uploaded_files:
-  st.markdown(f"**{len(uploaded_files)} file(s) selected:**")
-  for f in uploaded_files:
-   size_kb = f.size / 1024
-   size_str = f"{size_kb / 1024:.1f} MB" if size_kb > 1024 else f"{size_kb:.0f} KB"
-   st.markdown(
-    f'<div class="file-chip"> {f.name} <span style="color:#6366f1">({size_str})</span></div>',
-    unsafe_allow_html=True,
-   )
-
- st.markdown("---")
-
  process_btn = st.button(
-  " Process Documents",
-  use_container_width=True,
-  disabled=not uploaded_files,
-  type="primary",
+  "Replace workspace" if has_documents else "Create study workspace",
+  disabled=not uploaded_files, type="primary",
  )
+ if has_documents:
+  st.caption("Replacing documents starts a fresh chat and clears generated materials.")
 
+if has_documents:
+ with st.sidebar:
+  st.header("Workspace details")
+  # ── Stats Section ──
+  if st.session_state.processed_files:
+   st.markdown("---")
+   st.markdown("## Knowledge Base")
+   col1, col2 = st.columns(2)
+   with col1:
+    st.markdown(
+     f'<div class="stat-card"><div class="stat-number">{len(st.session_state.processed_files)}</div><div class="stat-label">Documents</div></div>',
+     unsafe_allow_html=True,
+    )
+   with col2:
+    st.markdown(
+     f'<div class="stat-card"><div class="stat-number">{st.session_state.total_pages}</div><div class="stat-label">Pages</div></div>',
+     unsafe_allow_html=True,
+    )
+   st.markdown("")
+   col3, col4 = st.columns(2)
+   with col3:
+    st.markdown(
+     f'<div class="stat-card"><div class="stat-number">{st.session_state.total_chunks}</div><div class="stat-label">Chunks</div></div>',
+     unsafe_allow_html=True,
+    )
+   with col4:
+    st.markdown(
+     f'<div class="stat-card"><div class="stat-number">{len(st.session_state.messages) // 2}</div><div class="stat-label">Queries</div></div>',
+     unsafe_allow_html=True,
+    )
 
+   st.markdown("---")
+   st.markdown("### Loaded Files")
+   for fname in st.session_state.processed_files:
+    st.markdown(
+     f'<div class="file-chip"> {fname}</div>',
+     unsafe_allow_html=True,
+    )
 
- # ── Stats Section ──
- if st.session_state.processed_files:
+  # ── Downloads Section ──
+  has_downloads = any([
+   st.session_state.generated_notes_pdf,
+   st.session_state.generated_quiz_pdf,
+   st.session_state.generated_flashcards_pdf,
+  ])
+  if has_downloads:
+   st.markdown("---")
+   st.markdown("## Downloads")
+   if st.session_state.generated_notes_pdf:
+    st.download_button(
+     " Download Notes PDF",
+     data=st.session_state.generated_notes_pdf,
+     file_name="study_notes.pdf",
+     mime="application/pdf",
+     use_container_width=True,
+    )
+   if st.session_state.generated_quiz_pdf:
+    st.download_button(
+     " Download MCQ Quiz PDF",
+     data=st.session_state.generated_quiz_pdf,
+     file_name="mcq_quiz.pdf",
+     mime="application/pdf",
+     use_container_width=True,
+    )
+   if st.session_state.generated_flashcards_pdf:
+    st.download_button(
+     " Download Flashcards PDF",
+     data=st.session_state.generated_flashcards_pdf,
+     file_name="flashcards.pdf",
+     mime="application/pdf",
+     use_container_width=True,
+    )
+
   st.markdown("---")
-  st.markdown("## Knowledge Base")
-  col1, col2 = st.columns(2)
-  with col1:
-   st.markdown(
-    f'<div class="stat-card"><div class="stat-number">{len(st.session_state.processed_files)}</div><div class="stat-label">Documents</div></div>',
-    unsafe_allow_html=True,
-   )
-  with col2:
-   st.markdown(
-    f'<div class="stat-card"><div class="stat-number">{st.session_state.total_pages}</div><div class="stat-label">Pages</div></div>',
-    unsafe_allow_html=True,
-   )
-  st.markdown("")
-  col3, col4 = st.columns(2)
-  with col3:
-   st.markdown(
-    f'<div class="stat-card"><div class="stat-number">{st.session_state.total_chunks}</div><div class="stat-label">Chunks</div></div>',
-    unsafe_allow_html=True,
-   )
-  with col4:
-   st.markdown(
-    f'<div class="stat-card"><div class="stat-number">{len(st.session_state.messages) // 2}</div><div class="stat-label">Queries</div></div>',
-    unsafe_allow_html=True,
-   )
-
-  st.markdown("---")
-  st.markdown("### Loaded Files")
-  for fname in st.session_state.processed_files:
-   st.markdown(
-    f'<div class="file-chip"> {fname}</div>',
-    unsafe_allow_html=True,
-   )
-
- # ── Downloads Section ──
- has_downloads = any([
-  st.session_state.generated_notes_pdf,
-  st.session_state.generated_quiz_pdf,
-  st.session_state.generated_flashcards_pdf,
- ])
- if has_downloads:
-  st.markdown("---")
-  st.markdown("## Downloads")
-  if st.session_state.generated_notes_pdf:
-   st.download_button(
-    " Download Notes PDF",
-    data=st.session_state.generated_notes_pdf,
-    file_name="study_notes.pdf",
-    mime="application/pdf",
-    use_container_width=True,
-   )
-  if st.session_state.generated_quiz_pdf:
-   st.download_button(
-    " Download MCQ Quiz PDF",
-    data=st.session_state.generated_quiz_pdf,
-    file_name="mcq_quiz.pdf",
-    mime="application/pdf",
-    use_container_width=True,
-   )
-  if st.session_state.generated_flashcards_pdf:
-   st.download_button(
-    " Download Flashcards PDF",
-    data=st.session_state.generated_flashcards_pdf,
-    file_name="flashcards.pdf",
-    mime="application/pdf",
-    use_container_width=True,
-   )
-
- st.markdown("---")
- reset_col1, reset_col2 = st.columns(2)
- with reset_col1:
-  if st.button(" Clear Chat", use_container_width=True):
-   st.session_state.messages = []
-   st.session_state.active_tab = "chat"
-   st.rerun()
- with reset_col2:
-  if st.button(" Reset All", use_container_width=True):
-   new_uploader_key = st.session_state.get("uploader_key", 0) + 1
-   for key in list(st.session_state.keys()):
-    del st.session_state[key]
-   st.session_state["uploader_key"] = new_uploader_key
-   st.rerun()
+  reset_col1, reset_col2 = st.columns(2)
+  with reset_col1:
+   if st.button(" Clear Chat", use_container_width=True):
+    st.session_state.messages = []
+    st.session_state.return_to_chat = True
+    st.rerun()
+  with reset_col2:
+   if st.button(" Reset All", use_container_width=True):
+    new_uploader_key = st.session_state.get("uploader_key", 0) + 1
+    for key in list(st.session_state.keys()):
+     del st.session_state[key]
+    st.session_state["uploader_key"] = new_uploader_key
+    st.rerun()
 
 
 # ── Process Documents ────────────────────────────────────────────────────────
@@ -499,7 +382,7 @@ if process_btn and uploaded_files:
   st.session_state.generated_notes_pdf = None
   st.session_state.generated_quiz_pdf = None
   st.session_state.generated_flashcards_pdf = None
-  st.session_state.active_tab = "chat"
+  st.session_state.return_to_chat = True
 
   st.rerun()
 
@@ -666,9 +549,9 @@ else:
    col_n = st.columns([1, 2, 1])[1]
    with col_n:
     st.markdown("""
-    <div style="text-align: center; padding: 2rem; color: #6b7280; border: 1px dashed #374151; border-radius: 12px;">
+    <div style="text-align: center; padding: 2rem; color: var(--mf-muted); border: 1px dashed var(--mf-line); border-radius: 12px;">
      <div style="font-size: 3rem; margin-bottom: 0.5rem;"></div>
-     <p style="color: #9ca3af; margin-bottom: 1.5rem;">Generate AI study notes from your documents.</p>
+     <p style="color: var(--mf-muted); margin-bottom: 1.5rem;">Generate AI study notes from your documents.</p>
     """, unsafe_allow_html=True)
     
     if st.button(" Generate Study Notes", use_container_width=True, type="primary", key="main_notes_btn"):
@@ -681,7 +564,7 @@ else:
      st.rerun()
      
     st.markdown("""
-     <p style="color: #6b7280; font-size: 0.82rem; margin-top: 1rem;">
+     <p style="color: var(--mf-muted); font-size: 0.82rem; margin-top: 1rem;">
       Includes: Key concepts • Definitions • Summary points • Important formulas
      </p>
     </div>
@@ -719,9 +602,9 @@ else:
    col_r = st.columns([1, 2, 1])[1]
    with col_r:
     st.markdown("""
-    <div style="text-align: center; padding: 2rem; color: #6b7280; border: 1px dashed #374151; border-radius: 12px;">
+    <div style="text-align: center; padding: 2rem; color: var(--mf-muted); border: 1px dashed var(--mf-line); border-radius: 12px;">
      <div style="font-size: 3rem; margin-bottom: 0.5rem;"></div>
-     <p style="color: #9ca3af; margin-bottom: 1.5rem;">Generate an interactive MCQ practice quiz from your documents.</p>
+     <p style="color: var(--mf-muted); margin-bottom: 1.5rem;">Generate an interactive MCQ practice quiz from your documents.</p>
     """, unsafe_allow_html=True)
     
     if st.button(" Generate Practice Quiz", use_container_width=True, type="primary", key="main_quiz_btn"):
@@ -734,7 +617,7 @@ else:
      st.rerun()
      
     st.markdown("""
-     <p style="color: #6b7280; font-size: 0.82rem; margin-top: 1rem;">
+     <p style="color: var(--mf-muted); font-size: 0.82rem; margin-top: 1rem;">
       Includes: 15-25 Questions • 4 Options per Question • Detailed Answer Key
      </p>
     </div>
@@ -772,9 +655,9 @@ else:
    col_f = st.columns([1, 2, 1])[1]
    with col_f:
     st.markdown("""
-    <div style="text-align: center; padding: 2rem; color: #6b7280; border: 1px dashed #374151; border-radius: 12px;">
+    <div style="text-align: center; padding: 2rem; color: var(--mf-muted); border: 1px dashed var(--mf-line); border-radius: 12px;">
      <div style="font-size: 3rem; margin-bottom: 0.5rem;"></div>
-     <p style="color: #9ca3af; margin-bottom: 1.5rem;">Generate interactive study flashcards from your documents.</p>
+     <p style="color: var(--mf-muted); margin-bottom: 1.5rem;">Generate interactive study flashcards from your documents.</p>
     """, unsafe_allow_html=True)
     
     if st.button(" Generate Flashcards", use_container_width=True, type="primary", key="main_flash_btn"):
@@ -787,7 +670,7 @@ else:
      st.rerun()
      
     st.markdown("""
-     <p style="color: #6b7280; font-size: 0.82rem; margin-top: 1rem;">
+     <p style="color: var(--mf-muted); font-size: 0.82rem; margin-top: 1rem;">
       Includes: 8-15 Q&A cards • Factual recall • Conceptual understanding • Color-coded
      </p>
     </div>

@@ -1,8 +1,6 @@
 # LangChain Core and Integrations
-langchain
 langchain-core
 langchain-community
-langchain-groq
 langchain-text-splitters
 
 # Vector Store
@@ -17,9 +15,6 @@ opentelemetry-semantic-conventions==0.60b1
 # Document Loaders
 pymupdf
 
-# Data Validation
-pydantic
-
 # Web Interface & Environment
 streamlit
 python-dotenv
@@ -29,10 +24,4 @@ groq
 mistralai
 
 # Utilities
-requests
 reportlab
-
-# API server for the React frontend
-fastapi==0.115.12  # newer releases require opentelemetry-api>=1.44, conflicting with the pins above
-uvicorn[standard]
-python-multipart
